@@ -281,6 +281,19 @@ def load_seen_fingerprints(path: str) -> set:
     return seen
 
 
+def verdict_label(receipt: dict) -> str:
+    """Native-vs-backfilled provenance label (Dec 29, 2026).
+
+    "native" only when the signed receipt itself carries
+    verdict_label="native" (bound in the signature at issuance).
+    A receipt lacking the field -- everything issued before the
+    label existed -- reads as "backfilled": provenance not
+    attested at issuance, which is not a validity failure. The
+    label is authenticated only when the signature verifies."""
+    label = receipt.get("verdict_label")
+    return label if label in ("native", "backfilled") else "backfilled"
+
+
 def verify_receipt(receipt: dict, body: bytes, public_key: bytes,
                    doc_key_id: str = None,
                    expect_settlement: str = None,
@@ -405,6 +418,7 @@ def main(argv=None) -> int:
             "verdict": "PASS" if ok else "FAIL",
             "reason": reason,
             "checks": checks,
+            "verdict_label": verdict_label(receipt),
             "call_id": receipt.get("call_id"),
             "settlement_hash": receipt.get("settlement_hash"),
             "key_id": receipt.get("key_id"),
@@ -415,7 +429,8 @@ def main(argv=None) -> int:
               + (", settlement matches" if args.expect_settlement else "")
               + (", not replayed" if seen is not None else "")
               + f" (settlement {receipt.get('settlement_hash')}, "
-                f"key {receipt.get('key_id')}).")
+                f"key {receipt.get('key_id')}, "
+                f"verdict_label {verdict_label(receipt)}).")
     else:
         print(f"FAIL — {reason}")
     return 0 if ok else 1
